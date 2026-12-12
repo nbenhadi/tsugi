@@ -92,15 +92,7 @@ input {
   bottom: 0;
   height: 2px;
   border-radius: 2px;
-  background: linear-gradient(
-    90deg,
-    var(--kin) 0,
-    var(--kin) 38%,
-    transparent 38%,
-    transparent 40.5%,
-    var(--kin) 40.5%,
-    var(--kin-soft) 100%
-  );
+  background: linear-gradient(90deg, var(--kin) 0, var(--kin) 38%, var(--kin-soft) 100%);
 }
 
 .brand {
@@ -684,6 +676,14 @@ ol {
 
 .jump button.show {
   display: block;
+}
+
+#version {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  opacity: 0.75;
 }
 
 footer {

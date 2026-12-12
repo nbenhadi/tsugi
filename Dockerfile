@@ -5,6 +5,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY tsconfig.json tsup.config.ts ./
 COPY src ./src
+ARG REVISION=
+ENV TSUGI_REVISION=$REVISION
 RUN pnpm build
 
 FROM node:22-alpine

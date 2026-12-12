@@ -8,7 +8,7 @@ function status() {
     now: () => 1,
     startedAt: 0,
     memory: () => 0,
-    info: { dryRun: false, pollSeconds: 60, repos: [] },
+    info: { dryRun: false, pollSeconds: 60, version: '0.1.1', repos: [] },
   })
 }
 

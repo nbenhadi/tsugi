@@ -108,6 +108,7 @@ describe('start', () => {
     expect(code).toBe(0)
     expect(passes).toBe(2)
     expect(out).toContain('started')
+    expect(out).toContain('version=0.0.0-test (abc1234)')
     expect(out).toContain('stopped')
   })
 })
