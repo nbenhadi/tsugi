@@ -9,4 +9,5 @@ export default defineConfig({
   clean: true,
   splitting: false,
   noExternal: [/./],
+  loader: { '.css': 'text', '.html': 'text', '.client.js': 'text', '.svg': 'text' },
 })

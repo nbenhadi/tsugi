@@ -13,6 +13,18 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/web/ui/*.client.js'],
+    languageOptions: {
+      globals: {
+        document: 'readonly',
+        window: 'readonly',
+        localStorage: 'readonly',
+        EventSource: 'readonly',
+        setInterval: 'readonly',
+      },
+    },
+  },
+  {
     ignores: ['**/dist/**', '**/node_modules/**'],
   }
 )
