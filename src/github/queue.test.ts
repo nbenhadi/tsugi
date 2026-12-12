@@ -39,6 +39,7 @@ function fake(routes: Record<string, Route>) {
 const ISSUES = '/repos/o/r/issues?state=open&labels=queue&per_page=100'
 const issue = (number: number, labels: string[], created = '2026-12-10T10:00:00Z') => ({
   number,
+  title: 'a title',
   created_at: created,
   labels: labels.map((name) => ({ name })),
   pull_request: {},
@@ -69,7 +70,12 @@ describe('listOpen', () => {
     expect(result).toEqual({
       ok: true,
       value: [
-        { number: 5, labels: ['queue', 'bug'], createdAt: Date.parse('2026-12-10T10:00:00Z') },
+        {
+          number: 5,
+          title: 'a title',
+          labels: ['queue', 'bug'],
+          createdAt: Date.parse('2026-12-10T10:00:00Z'),
+        },
       ],
     })
   })

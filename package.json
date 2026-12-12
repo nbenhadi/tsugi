@@ -24,11 +24,11 @@
     "prepare": "husky"
   },
   "lint-staged": {
-    "*.{ts,mjs}": [
+    "*.{ts,mjs,js}": [
       "eslint --fix",
       "prettier --write"
     ],
-    "*.{json,yaml,yml,md}": [
+    "*.{json,yaml,yml,md,css,html}": [
       "prettier --write"
     ]
   },

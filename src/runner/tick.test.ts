@@ -21,7 +21,11 @@ interface Plan {
 function fake(plan: Plan) {
   const calls: string[] = []
   const port: QueuePort = {
-    listOpen: async () => plan.open ?? ok([]),
+    listOpen: async () => {
+      const open = plan.open ?? ok([])
+      if (!open.ok) return open
+      return ok(open.value.map((pull) => ({ ...pull, title: `title ${pull.number}` })))
+    },
     load: async (_repo, number) => {
       calls.push(`load ${number}`)
       return plan.loaded ?? ok(pull(number))
@@ -125,6 +129,29 @@ describe('what it does', () => {
       loaded: ok(pull(1, { checks: 'failed' })),
     })
     expect(calls).toEqual(['load 1', 'fail 1 checks_failed'])
+  })
+})
+
+describe('the view of the queue', () => {
+  it('is in the report, with the note of what happens to the first', async () => {
+    const { report } = await run({
+      open: ok([pull(1), pull(2, { createdAt: minutesAgo(900) })]),
+      loaded: ok(pull(2, { checks: 'pending' })),
+    })
+    expect(report.queue.map((item) => [item.number, item.state, item.note])).toEqual([
+      [2, 'turn', 'wait: checks_running'],
+      [1, 'waiting', ''],
+    ])
+  })
+
+  it('is empty when the queue could not be read', async () => {
+    const { report } = await run({ open: failed('network down') })
+    expect(report.queue).toEqual([])
+  })
+
+  it('is there when the details failed', async () => {
+    const { report } = await run({ open: ok([pull(1)]), loaded: failed('gone') })
+    expect(report.queue).toHaveLength(1)
   })
 })
 

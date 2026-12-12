@@ -36,7 +36,34 @@ describe('the minimum', () => {
       ciTimeoutMinutes: 30,
       dryRun: false,
       logLevel: 'info',
+      web: undefined,
     })
+  })
+})
+
+describe('the web page', () => {
+  it('is off when there is no port', () => {
+    expect(loaded({}).web).toBeUndefined()
+    expect(loaded({ TSUGI_WEB_PORT: '' }).web).toBeUndefined()
+  })
+
+  it('is on with a port, and open without a password', () => {
+    expect(loaded({ TSUGI_WEB_PORT: '8080' }).web).toEqual({ port: 8080, password: undefined })
+  })
+
+  it('takes the password', () => {
+    const web = loaded({ TSUGI_WEB_PORT: '8080', TSUGI_WEB_PASSWORD: ' secret ' }).web
+    expect(web).toEqual({ port: 8080, password: 'secret' })
+  })
+
+  it('treats an empty password as none', () => {
+    expect(loaded({ TSUGI_WEB_PORT: '8080', TSUGI_WEB_PASSWORD: '' }).web?.password).toBeUndefined()
+  })
+
+  it.each(['0', '65536', 'abc', '80.5'])('refuses the port %s', (port) => {
+    expect(refused({ ...MINIMUM, TSUGI_WEB_PORT: port })).toEqual([
+      expect.stringMatching(/^TSUGI_WEB_PORT/),
+    ])
   })
 })
 
