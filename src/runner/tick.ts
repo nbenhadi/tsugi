@@ -1,17 +1,23 @@
 import type { RepoRef } from '../config/env.js'
 import { decide } from '../core/decide.js'
+import { describeDecision } from '../core/describe.js'
 import { nextInTurn, staleActive } from '../core/queue.js'
 import type { Candidate, Decision, Rules } from '../core/types.js'
+import { buildQueueView, type Listed, type QueueItem } from '../core/view.js'
 import type { Logger } from '../logger.js'
 import type { QueuePort } from './ports.js'
 
 export type TickOutcome = 'none' | 'not_ready' | 'done' | 'changed' | 'dry' | 'error'
 
-export interface TickReport {
+interface Step {
   outcome: TickOutcome
   decision?: Decision
   error?: string
   waitSeconds?: number
+}
+
+export interface TickReport extends Step {
+  queue: QueueItem[]
 }
 
 interface TickInput {
@@ -23,7 +29,7 @@ interface TickInput {
   log: Logger
 }
 
-function problem(error: string, waitSeconds?: number): TickReport {
+function problem(error: string, waitSeconds?: number): Step {
   return waitSeconds === undefined
     ? { outcome: 'error', error }
     : { outcome: 'error', error, waitSeconds }
@@ -31,7 +37,7 @@ function problem(error: string, waitSeconds?: number): TickReport {
 
 const DONE: Record<'activate' | 'update', string> = { activate: 'activated', update: 'updated' }
 
-async function act(input: TickInput, decision: Decision, sha: string): Promise<TickReport> {
+async function act(input: TickInput, decision: Decision, sha: string): Promise<Step> {
   const { repo, port, log } = input
   if (decision.kind === 'idle' || decision.kind === 'wait') return { outcome: 'none', decision }
   const where = { pull: decision.number }
@@ -56,7 +62,7 @@ async function act(input: TickInput, decision: Decision, sha: string): Promise<T
   return { outcome: 'done', decision }
 }
 
-async function evaluate(input: TickInput, first: Candidate | undefined): Promise<TickReport> {
+async function evaluate(input: TickInput, first: Candidate | undefined): Promise<Step> {
   const { repo, port, rules, now, log } = input
   if (!first) {
     log.debug('the queue is empty', { repo: `${repo.owner}/${repo.name}` })
@@ -73,7 +79,7 @@ async function evaluate(input: TickInput, first: Candidate | undefined): Promise
   return act(input, decision, loaded.value.headSha)
 }
 
-async function sweep(input: TickInput, stale: Candidate[]): Promise<TickReport | undefined> {
+async function sweep(input: TickInput, stale: Candidate[]): Promise<Step | undefined> {
   for (const pull of stale) {
     if (input.dryRun) {
       input.log.info('would deactivate', { pull: pull.number })
@@ -86,11 +92,17 @@ async function sweep(input: TickInput, stale: Candidate[]): Promise<TickReport |
   return undefined
 }
 
+async function work(input: TickInput, open: Listed[]): Promise<Step> {
+  const first = nextInTurn(open, input.rules)
+  const step = await evaluate(input, first)
+  if (step.outcome === 'error') return step
+  return (await sweep(input, staleActive(open, first, input.rules))) ?? step
+}
+
 export async function tick(input: TickInput): Promise<TickReport> {
   const open = await input.port.listOpen(input.repo)
-  if (!open.ok) return problem(open.error, open.waitSeconds)
-  const first = nextInTurn(open.value, input.rules)
-  const report = await evaluate(input, first)
-  if (report.outcome === 'error') return report
-  return (await sweep(input, staleActive(open.value, first, input.rules))) ?? report
+  if (!open.ok) return { ...problem(open.error, open.waitSeconds), queue: [] }
+  const step = await work(input, open.value)
+  const note = step.decision ? describeDecision(step.decision) : ''
+  return { ...step, queue: buildQueueView(open.value, input.rules, note) }
 }

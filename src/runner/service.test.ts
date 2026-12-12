@@ -17,7 +17,9 @@ function setup(open: (repo: string) => Result<Candidate[]> = () => ok([])) {
   const port: QueuePort = {
     listOpen: async (repo) => {
       seen.push(`${repo.owner}/${repo.name}`)
-      return open(repo.name)
+      const result = open(repo.name)
+      if (!result.ok) return result
+      return ok(result.value.map((pull) => ({ ...pull, title: 'title' })))
     },
     load: async (_repo, number) => ok(pull(number)),
     update: async () => ok(undefined),
@@ -46,6 +48,26 @@ describe('runOnce', () => {
     expect(code).toBe(1)
     expect(seen).toEqual(['o/a', 'o/b'])
     expect(lines.join('\n')).toContain('boom')
+  })
+})
+
+describe('onPass', () => {
+  it('tells how each repository went and how long it took', async () => {
+    const { port, log } = setup((name) => (name === 'a' ? failed('boom') : ok([])))
+    const passes: [string, string, number][] = []
+    const times = [100, 150, 150, 400]
+    await runOnce({
+      ...base,
+      repos: REPOS,
+      port,
+      log,
+      clock: () => times.shift() ?? 0,
+      onPass: (repo, report, ms) => passes.push([repo, report.outcome, ms]),
+    })
+    expect(passes).toEqual([
+      ['o/a', 'error', 50],
+      ['o/b', 'none', 250],
+    ])
   })
 })
 

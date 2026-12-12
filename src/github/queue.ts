@@ -1,5 +1,6 @@
 import type { RepoRef } from '../config/env.js'
-import type { Candidate, FailReason, PullRequest } from '../core/types.js'
+import type { FailReason, PullRequest } from '../core/types.js'
+import type { Listed } from '../core/view.js'
 import { failMessage } from '../messages.js'
 import type { MergeOutcome, QueuePort } from '../runner/ports.js'
 import { failed, ok, type Result } from '../runner/result.js'
@@ -18,15 +19,16 @@ interface QueueOptions {
 
 interface Cached {
   etag: string
-  pulls: Candidate[]
+  pulls: Listed[]
 }
 
-function toCandidate(raw: unknown): Candidate[] {
+function toListed(raw: unknown): Listed[] {
   const item = jsonOf(raw)
   if (!isJson(item.pull_request)) return []
   return [
     {
       number: Number(item.number),
+      title: textOf(item.title),
       labels: labelsOf(item.labels),
       createdAt: timeOf(item.created_at),
     },
@@ -49,7 +51,7 @@ function problem<T>(result: Result<T>): Result<never> | undefined {
 export function createGithubQueue(client: Client, options: QueueOptions): QueuePort {
   const cache = new Map<string, Cached>()
 
-  async function listOpen(repo: RepoRef): Promise<Result<Candidate[]>> {
+  async function listOpen(repo: RepoRef): Promise<Result<Listed[]>> {
     const key = `${repo.owner}/${repo.name}`
     const path = `/repos/${key}/issues?state=open&labels=${encodeURIComponent(options.queueLabel)}&per_page=100`
     const known = cache.get(key)
@@ -59,7 +61,7 @@ export function createGithubQueue(client: Client, options: QueueOptions): QueueP
       return known ? ok(known.pulls) : failed('github said nothing changed before a first answer')
     }
     if (!Array.isArray(reply.value.body)) return failed('github did not answer with a list')
-    const pulls = reply.value.body.flatMap(toCandidate)
+    const pulls = reply.value.body.flatMap(toListed)
     if (reply.value.etag) cache.set(key, { etag: reply.value.etag, pulls })
     return ok(pulls)
   }

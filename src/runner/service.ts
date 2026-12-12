@@ -11,6 +11,8 @@ interface PassInput {
   now: () => number
   dryRun: boolean
   log: Logger
+  clock?: () => number
+  onPass?: (repo: string, report: TickReport, durationMs: number) => void
 }
 
 interface LoopInput extends PassInput {
@@ -21,11 +23,15 @@ interface LoopInput extends PassInput {
 
 async function pass(input: PassInput): Promise<TickReport[]> {
   const reports: TickReport[] = []
+  const clock = input.clock ?? Date.now
   for (const repo of input.repos) {
+    const name = `${repo.owner}/${repo.name}`
+    const started = clock()
     const report = await tick({ ...input, repo, now: input.now() })
     if (report.outcome === 'error') {
-      input.log.error(report.error ?? 'unknown error', { repo: `${repo.owner}/${repo.name}` })
+      input.log.error(report.error ?? 'unknown error', { repo: name })
     }
+    input.onPass?.(name, report, clock() - started)
     reports.push(report)
   }
   return reports
