@@ -57,6 +57,10 @@ jobs:
       - name: Check branch name convention
         run: |
           BRANCH="${{ github.head_ref }}"
+          if echo "$BRANCH" | grep -qE '^(main|dev)$'; then
+            echo "Branch '$BRANCH' is a protected integration branch, skipping check."
+            exit 0
+          fi
           if echo "$BRANCH" | grep -qE '^dependabot/'; then
             echo "Branch '$BRANCH' is a dependabot branch, skipping check."
             exit 0
