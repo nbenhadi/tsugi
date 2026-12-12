@@ -4,6 +4,8 @@ import { createClient, type FetchLike } from './github/client.js'
 import { createGithubQueue } from './github/queue.js'
 import { createLogger } from './logger.js'
 import { runLoop, runOnce } from './runner/service.js'
+import { createStatus } from './status/store.js'
+import { listenWeb } from './web/listen.js'
 
 export interface Output {
   out(line: string): void
@@ -39,6 +41,11 @@ function hide(token: string): string {
   return token.length < 12 ? '****' : `****${token.slice(-4)}`
 }
 
+function describeWeb({ web }: Config): string {
+  if (!web) return 'web page: off'
+  return `web page: port ${web.port}, ${web.password === undefined ? 'no password' : 'with a password'}`
+}
+
 function describe(config: Config): string[] {
   return [
     `token: ${hide(config.token)}`,
@@ -53,6 +60,7 @@ function describe(config: Config): string[] {
     `poll every: ${config.pollSeconds} seconds`,
     `CI timeout: ${config.ciTimeoutMinutes} minutes`,
     `dry run: ${config.dryRun ? 'yes' : 'no'}`,
+    describeWeb(config),
   ]
 }
 
@@ -67,7 +75,7 @@ function check(env: Env, output: Output): number {
   return 0
 }
 
-function build(config: Config, output: Output, deps: Deps) {
+function build(config: Config, write: (line: string) => void, deps: Deps) {
   const client = createClient({
     token: config.token,
     apiUrl: config.apiUrl,
@@ -78,15 +86,46 @@ function build(config: Config, output: Output, deps: Deps) {
     port: createGithubQueue(client, config),
     rules: config,
     now: () => Date.now(),
-    log: createLogger(config.logLevel, (line) => output.out(line)),
+    log: createLogger(config.logLevel, write),
   }
 }
 
-async function work(command: string, config: Config, output: Output, deps: Deps): Promise<number> {
-  const input = { ...build(config, output, deps), dryRun: config.dryRun }
-  if (command === 'once') return runOnce(input)
+function observe(config: Config, output: Output) {
+  const status = createStatus({
+    now: Date.now,
+    startedAt: Date.now(),
+    memory: () => process.memoryUsage().rss,
+    info: {
+      dryRun: config.dryRun,
+      pollSeconds: config.pollSeconds,
+      repos: config.repos.map((repo) => `${repo.owner}/${repo.name}`),
+    },
+  })
+  const write = (line: string) => {
+    output.out(line)
+    status.addLog(line)
+  }
+  return { status, write }
+}
+
+async function once(config: Config, output: Output, deps: Deps): Promise<number> {
+  const input = { ...build(config, output.out, deps), dryRun: config.dryRun }
+  return runOnce(input)
+}
+
+async function start(config: Config, output: Output, deps: Deps): Promise<number> {
+  const { status, write } = observe(config, output)
+  const input = { ...build(config, write, deps), dryRun: config.dryRun, onPass: status.recordPass }
   const signal = deps.signal ?? new AbortController().signal
   const sleep = deps.sleep ?? sleepFor
+  if (config.web) {
+    const opened = await listenWeb({ ...config.web, status, signal })
+    if (!opened.ok) {
+      output.err(opened.error)
+      return 1
+    }
+    input.log.info('web page open', { port: opened.value })
+  }
   input.log.info('started', { repos: config.repos.length, dryRun: config.dryRun })
   await runLoop({
     ...input,
@@ -125,5 +164,6 @@ export async function main(
     return 1
   }
   const dryRun = values['dry-run'] === true || result.config.dryRun
-  return work(command, { ...result.config, dryRun }, output, deps)
+  const config = { ...result.config, dryRun }
+  return command === 'once' ? once(config, output, deps) : start(config, output, deps)
 }

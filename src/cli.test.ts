@@ -1,3 +1,4 @@
+import { createServer } from 'node:net'
 import { describe, expect, it } from 'vitest'
 import { main, type Deps } from './cli.js'
 
@@ -145,5 +146,65 @@ describe('dry run', () => {
     expect(code).toBe(0)
     expect(out).toContain('would merge')
     expect(calls.some((call) => call.startsWith('PUT'))).toBe(false)
+  })
+})
+
+describe('the web page', () => {
+  async function freePort(): Promise<number> {
+    const probe = createServer()
+    await new Promise<void>((resolve) => probe.listen(0, '0.0.0.0', resolve))
+    const address = probe.address()
+    await new Promise((resolve) => probe.close(resolve))
+    return typeof address === 'object' && address ? address.port : 0
+  }
+
+  it('is shown by check, without the password', async () => {
+    const env = { ...GOOD, TSUGI_WEB_PORT: '8080', TSUGI_WEB_PASSWORD: 'hunter2hunter2' }
+    const { out } = await run(['check'], env)
+    expect(out).toContain('web page: port 8080, with a password')
+    expect(out).not.toContain('hunter2')
+  })
+
+  it('says it is off when there is no port', async () => {
+    expect((await run(['check'], GOOD)).out).toContain('web page: off')
+  })
+
+  it('serves the queue and the logs while it runs', async () => {
+    const port = await freePort()
+    const stop = new AbortController()
+    let seen: unknown
+    const deps: Deps = {
+      signal: stop.signal,
+      fetch: async () => new Response('[]', { status: 200 }),
+      sleep: async () => {
+        seen = await (await fetch(`http://127.0.0.1:${port}/api/status`)).json()
+        stop.abort()
+      },
+    }
+    const { code } = await run(['start'], { ...GOOD, TSUGI_WEB_PORT: String(port) }, deps)
+    expect(code).toBe(0)
+    expect(seen).toMatchObject({
+      repos: [{ name: 'nbenhadi/mirror', lastPass: { outcome: 'none' } }],
+      logs: expect.arrayContaining([expect.objectContaining({ level: 'info' })]),
+    })
+  })
+
+  it('does not open a port with once', async () => {
+    const port = await freePort()
+    const deps: Deps = { fetch: async () => new Response('[]', { status: 200 }) }
+    await run(['once'], { ...GOOD, TSUGI_WEB_PORT: String(port) }, deps)
+    await expect(fetch(`http://127.0.0.1:${port}/health`)).rejects.toThrow()
+  })
+
+  it('stops with an error when the port is taken', async () => {
+    const taken = createServer()
+    await new Promise<void>((resolve) => taken.listen(0, '0.0.0.0', resolve))
+    const address = taken.address()
+    const port = typeof address === 'object' && address ? address.port : 0
+    const deps: Deps = { fetch: async () => new Response('[]', { status: 200 }) }
+    const { code, err } = await run(['start'], { ...GOOD, TSUGI_WEB_PORT: String(port) }, deps)
+    taken.close()
+    expect(code).toBe(1)
+    expect(err).toContain('could not open port')
   })
 })

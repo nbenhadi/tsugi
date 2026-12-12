@@ -9,6 +9,11 @@ export interface RepoRef {
   name: string
 }
 
+export interface WebConfig {
+  port: number
+  password: string | undefined
+}
+
 export interface Config {
   token: string
   apiUrl: string
@@ -24,6 +29,7 @@ export interface Config {
   ciTimeoutMinutes: number
   dryRun: boolean
   logLevel: LogLevel
+  web: WebConfig | undefined
 }
 
 export type ConfigResult = { ok: true; config: Config } | { ok: false; errors: string[] }
@@ -97,6 +103,24 @@ function switchOf(fallback: boolean) {
   )
 }
 
+function port() {
+  return before(
+    unset,
+    z.optional(
+      z.pipe(
+        z.pipe(z.string().check(z.regex(/^\d+$/, 'must be a whole number')), z.transform(Number)),
+        z
+          .number()
+          .check(z.gte(1, 'must be from 1 to 65535'), z.lte(65535, 'must be from 1 to 65535'))
+      )
+    )
+  )
+}
+
+function secret() {
+  return before(unset, z.optional(z.string().check(z.trim(), z.minLength(1))))
+}
+
 function choice<const T extends readonly [string, ...string[]]>(values: T, fallback: T[number]) {
   return before(orElse(fallback), z.enum(values, { error: `must be one of ${values.join(', ')}` }))
 }
@@ -127,6 +151,8 @@ const schema = z.object({
   TSUGI_CI_TIMEOUT_MINUTES: whole(1, 30),
   TSUGI_DRY_RUN: switchOf(false),
   TSUGI_LOG_LEVEL: choice(['debug', 'info', 'warn', 'error'], 'info'),
+  TSUGI_WEB_PORT: port(),
+  TSUGI_WEB_PASSWORD: secret(),
 })
 
 type Parsed = z.output<typeof schema>
@@ -181,6 +207,10 @@ export function loadConfig(env: Env): ConfigResult {
       ciTimeoutMinutes: value.TSUGI_CI_TIMEOUT_MINUTES,
       dryRun: value.TSUGI_DRY_RUN,
       logLevel: value.TSUGI_LOG_LEVEL,
+      web:
+        value.TSUGI_WEB_PORT === undefined
+          ? undefined
+          : { port: value.TSUGI_WEB_PORT, password: value.TSUGI_WEB_PASSWORD },
     },
   }
 }
