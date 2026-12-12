@@ -24,6 +24,18 @@ node dist/bin.js check
 
 `check` reads the settings and says what is wrong, or what Tsugi will use. The token is never shown, only its last four characters.
 
+```bash
+node dist/bin.js once --dry-run
+node dist/bin.js once
+node dist/bin.js start
+```
+
+- `once` goes through the queue of each repository one time and exits. It exits with 1 if GitHub failed.
+- `start` repeats it every `TSUGI_POLL_SECONDS` and stops cleanly on `SIGTERM`.
+- `--dry-run` says what it would do and changes nothing. Try it first.
+
+The logs go to the standard output. With Docker, follow them with `docker compose logs -f`.
+
 ## Development
 
 ```bash
