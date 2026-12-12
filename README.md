@@ -34,7 +34,7 @@ node dist/bin.js start
 - `start` repeats it every `TSUGI_POLL_SECONDS` and stops cleanly on `SIGTERM`.
 - `--dry-run` says what it would do and changes nothing. Try it first.
 
-The logs go to the standard output. With Docker, follow them with `docker compose logs -f`.
+The logs go to the standard output. A read-only web page with the queues and the logs is described in [docs/web-page.md](docs/web-page.md). With Docker, follow them with `docker compose logs -f`.
 
 ## Development
 

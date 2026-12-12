@@ -34,6 +34,8 @@ The token needs these permissions on those repositories.
 | `TSUGI_CI_TIMEOUT_MINUTES` | `30`                                                             | How long to wait for the checks of a pull request. At least 1                                                     |
 | `TSUGI_DRY_RUN`            | `false`                                                          | `true`, `1` or `yes` for on. `false`, `0` or `no` for off                                                         |
 | `TSUGI_LOG_LEVEL`          | `info`                                                           | `debug`, `info`, `warn` or `error`                                                                                |
+| `TSUGI_WEB_PORT`           | off                                                              | The port of the web page. Without it no port is opened                                                            |
+| `TSUGI_WEB_PASSWORD`       | none                                                             | A password for the web page. Any user name works                                                                  |
 | `GITHUB_API_URL`           | `https://api.github.com`                                         | Only for GitHub Enterprise. It must be a full address                                                             |
 
 ## Checking it
