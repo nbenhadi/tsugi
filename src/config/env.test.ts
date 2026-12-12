@@ -28,6 +28,7 @@ describe('the minimum', () => {
       baseBranch: 'dev',
       queueLabel: 'queue',
       failedLabel: 'queue: failed',
+      activeLabel: 'queue: active',
       priorityLabels: ['priority: urgent', 'priority: high', 'priority: normal', 'priority: low'],
       mergeMethod: 'squash',
       requiredChecks: ['ci'],
@@ -100,6 +101,19 @@ describe('the labels', () => {
       expect.stringMatching(/^TSUGI_FAILED_LABEL/),
     ])
   })
+
+  it('takes the active label that is given', () => {
+    expect(loaded({ TSUGI_ACTIVE_LABEL: 'go' }).activeLabel).toBe('go')
+  })
+
+  it.each(['TSUGI_QUEUE_LABEL', 'TSUGI_FAILED_LABEL'])(
+    'refuses an active label that is the same as %s',
+    (name) => {
+      const labels = { TSUGI_QUEUE_LABEL: 'a', TSUGI_FAILED_LABEL: 'b' }
+      const env = { ...MINIMUM, ...labels, TSUGI_ACTIVE_LABEL: labels[name as keyof typeof labels] }
+      expect(refused(env)).toEqual([expect.stringMatching(/^TSUGI_ACTIVE_LABEL/)])
+    }
+  )
 
   it('refuses a priority list with a label twice', () => {
     expect(refused({ ...MINIMUM, TSUGI_PRIORITY_LABELS: 'a,b,a' })).toEqual([

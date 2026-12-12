@@ -3,6 +3,7 @@ import type { PullRequest, Rules } from './types.js'
 export const RULES: Rules = {
   queueLabel: 'queue',
   failedLabel: 'queue: failed',
+  activeLabel: 'queue: active',
   priorityLabels: ['priority: urgent', 'priority: high', 'priority: normal', 'priority: low'],
   ciTimeoutMinutes: 30,
 }
@@ -14,7 +15,7 @@ const MINUTE = 60_000
 export function pull(number: number, change: Partial<PullRequest> = {}): PullRequest {
   return {
     number,
-    labels: ['queue'],
+    labels: ['queue', 'queue: active'],
     createdAt: NOW - number * 60 * MINUTE,
     headSha: `sha-${number}`,
     headUpdatedAt: NOW - 5 * MINUTE,
