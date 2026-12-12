@@ -493,6 +493,16 @@ ol {
   font-size: 12px;
 }
 
+.seg .l-warn.hot b {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.seg .l-error.hot b {
+  color: var(--shu);
+  font-weight: 700;
+}
+
 .seg .l-error[aria-pressed='true'] {
   color: var(--shu);
 }

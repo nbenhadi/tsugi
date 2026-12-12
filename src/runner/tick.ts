@@ -40,7 +40,7 @@ const DONE: Record<'activate' | 'update', string> = { activate: 'activated', upd
 async function act(input: TickInput, decision: Decision, sha: string): Promise<Step> {
   const { repo, port, log } = input
   if (decision.kind === 'idle' || decision.kind === 'wait') return { outcome: 'none', decision }
-  const where = { pull: decision.number }
+  const where = { pull: decision.number, repo: `${repo.owner}/${repo.name}` }
   if (input.dryRun) {
     log.info(`would ${decision.kind}`, where)
     return { outcome: 'dry', decision }
@@ -58,7 +58,8 @@ async function act(input: TickInput, decision: Decision, sha: string): Promise<S
           ? port.activate(repo, decision.number)
           : port.update(repo, decision.number, sha))
   if (!done.ok) return problem(done.error, done.waitSeconds)
-  log.info(decision.kind === 'fail' ? `failed: ${decision.reason}` : DONE[decision.kind], where)
+  if (decision.kind === 'fail') log.warn(`failed: ${decision.reason}`, where)
+  else log.info(DONE[decision.kind], where)
   return { outcome: 'done', decision }
 }
 
@@ -80,14 +81,15 @@ async function evaluate(input: TickInput, first: Candidate | undefined): Promise
 }
 
 async function sweep(input: TickInput, stale: Candidate[]): Promise<Step | undefined> {
+  const name = `${input.repo.owner}/${input.repo.name}`
   for (const pull of stale) {
     if (input.dryRun) {
-      input.log.info('would deactivate', { pull: pull.number })
+      input.log.info('would deactivate', { pull: pull.number, repo: name })
       continue
     }
     const cleared = await input.port.deactivate(input.repo, pull.number)
     if (!cleared.ok) return problem(cleared.error, cleared.waitSeconds)
-    input.log.info('deactivated', { pull: pull.number })
+    input.log.info('deactivated', { pull: pull.number, repo: name })
   }
   return undefined
 }
