@@ -17,6 +17,7 @@ interface PassInput {
 
 interface LoopInput extends PassInput {
   pollSeconds: number
+  activePollSeconds: number
   signal: AbortSignal
   sleep(seconds: number): Promise<void>
 }
@@ -37,6 +38,11 @@ async function pass(input: PassInput): Promise<TickReport[]> {
   return reports
 }
 
+function isBusy(report: TickReport): boolean {
+  if (report.outcome === 'error') return false
+  return report.decision !== undefined && report.decision.kind !== 'idle'
+}
+
 export async function runOnce(input: PassInput): Promise<number> {
   const reports = await pass(input)
   return reports.some((report) => report.outcome === 'error') ? 1 : 0
@@ -46,6 +52,9 @@ export async function runLoop(input: LoopInput): Promise<void> {
   while (!input.signal.aborted) {
     const reports = await pass(input)
     const asked = reports.map((report) => report.waitSeconds ?? 0)
-    await input.sleep(Math.max(input.pollSeconds, ...asked))
+    const normal = reports.some(isBusy)
+      ? Math.min(input.pollSeconds, input.activePollSeconds)
+      : input.pollSeconds
+    await input.sleep(Math.max(normal, ...asked))
   }
 }

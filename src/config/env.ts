@@ -26,6 +26,7 @@ export interface Config {
   mergeMethod: MergeMethod
   requiredChecks: string[]
   pollSeconds: number
+  activePollSeconds: number
   ciTimeoutMinutes: number
   dryRun: boolean
   logLevel: LogLevel
@@ -148,6 +149,7 @@ const schema = z.object({
   TSUGI_MERGE_METHOD: choice(['squash', 'merge', 'rebase'], 'squash'),
   TSUGI_REQUIRED_CHECKS: list(['ci']),
   TSUGI_POLL_SECONDS: whole(5, 60),
+  TSUGI_ACTIVE_POLL_SECONDS: whole(5, 15),
   TSUGI_CI_TIMEOUT_MINUTES: whole(1, 30),
   TSUGI_DRY_RUN: switchOf(false),
   TSUGI_LOG_LEVEL: choice(['debug', 'info', 'warn', 'error'], 'info'),
@@ -204,6 +206,7 @@ export function loadConfig(env: Env): ConfigResult {
       mergeMethod: value.TSUGI_MERGE_METHOD,
       requiredChecks: value.TSUGI_REQUIRED_CHECKS,
       pollSeconds: value.TSUGI_POLL_SECONDS,
+      activePollSeconds: value.TSUGI_ACTIVE_POLL_SECONDS,
       ciTimeoutMinutes: value.TSUGI_CI_TIMEOUT_MINUTES,
       dryRun: value.TSUGI_DRY_RUN,
       logLevel: value.TSUGI_LOG_LEVEL,

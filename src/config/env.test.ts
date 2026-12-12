@@ -33,6 +33,7 @@ describe('the minimum', () => {
       mergeMethod: 'squash',
       requiredChecks: ['ci'],
       pollSeconds: 60,
+      activePollSeconds: 15,
       ciTimeoutMinutes: 30,
       dryRun: false,
       logLevel: 'info',
@@ -172,6 +173,17 @@ describe('the numbers', () => {
     expect(refused({ ...MINIMUM, TSUGI_POLL_SECONDS: '1' })).toEqual([
       expect.stringMatching(/^TSUGI_POLL_SECONDS/),
     ])
+  })
+
+  it('reads how often it looks while a pull request is going', () => {
+    expect(loaded({ TSUGI_ACTIVE_POLL_SECONDS: '10' }).activePollSeconds).toBe(10)
+  })
+
+  it('does not look faster than every 5 seconds while a pull request is going either', () => {
+    expect(refused({ ...MINIMUM, TSUGI_ACTIVE_POLL_SECONDS: '2' })).toEqual([
+      expect.stringMatching(/^TSUGI_ACTIVE_POLL_SECONDS/),
+    ])
+    expect(refused({ ...MINIMUM, TSUGI_ACTIVE_POLL_SECONDS: 'fast' })).toHaveLength(1)
   })
 
   it('refuses a number that is not whole', () => {

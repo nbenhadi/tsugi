@@ -69,7 +69,7 @@ describe('once', () => {
     const { code } = await run(['once'], env, deps)
     expect(code).toBe(0)
     expect(urls).toHaveLength(2)
-    expect(urls[0]).toContain('/repos/nbenhadi/mirror/issues')
+    expect(urls[0]).toContain('/repos/nbenhadi/mirror/pulls?state=open&base=dev')
   })
 
   it('exits with 1 when GitHub fails', async () => {
@@ -119,7 +119,6 @@ describe('dry run', () => {
       number: 5,
       created_at: '2026-12-10T10:00:00Z',
       labels: [{ name: 'queue' }],
-      pull_request: {},
     }
     const pullBody = {
       mergeable: true,
@@ -131,7 +130,7 @@ describe('dry run', () => {
     const deps: Deps = {
       fetch: async (url, init) => {
         calls.push(`${init.method} ${url}`)
-        if (url.includes('/issues?')) return new Response(JSON.stringify([issue]), { status: 200 })
+        if (url.includes('/pulls?')) return new Response(JSON.stringify([issue]), { status: 200 })
         if (url.endsWith('/pulls/5')) return new Response(JSON.stringify(pullBody), { status: 200 })
         if (url.includes('/actions/runs?')) {
           const runs = { workflow_runs: [{ id: 11, created_at: '2026-12-12T11:00:00Z' }] }

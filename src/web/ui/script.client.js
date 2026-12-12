@@ -273,6 +273,7 @@ function counts() {
     var l = b.getAttribute('data-level')
     b.setAttribute('aria-pressed', String(l === state.level))
     b.querySelector('b').textContent = String(c[l])
+    b.classList.toggle('hot', (l === 'warn' || l === 'error') && c[l] > 0)
   })
 }
 function atBottom(box) {

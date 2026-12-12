@@ -45,6 +45,36 @@ describe('a required check that was skipped', () => {
   })
 })
 
+describe('a skipped run after a real result', () => {
+  it('does not take away a pass', () => {
+    expect(checksState([done('ci', 'success'), done('ci', 'skipped')], ['ci'])).toBe('passed')
+  })
+
+  it('does not take away a pass when nothing is required either', () => {
+    expect(checksState([done('ci', 'success'), done('ci', 'skipped')], [])).toBe('passed')
+  })
+
+  it('does not hide a failure', () => {
+    expect(checksState([done('ci', 'failure'), done('ci', 'skipped')], ['ci'])).toBe('failed')
+  })
+
+  it('does not matter in which order they came', () => {
+    expect(checksState([done('ci', 'skipped'), done('ci', 'success')], ['ci'])).toBe('passed')
+  })
+
+  it('is still waiting when it is all skipped', () => {
+    expect(checksState([done('ci', 'skipped'), done('ci', 'skipped')], ['ci'])).toBe('pending')
+  })
+
+  it('is replaced by a newer run that is going', () => {
+    expect(checksState([done('ci', 'success'), running('ci')], ['ci'])).toBe('pending')
+  })
+
+  it('is replaced by a newer real result', () => {
+    expect(checksState([done('ci', 'failure'), done('ci', 'success')], ['ci'])).toBe('passed')
+  })
+})
+
 describe('checksState with required names', () => {
   it('only looks at the required ones', () => {
     const runs = [done('ci', 'success'), done('other', 'failure')]

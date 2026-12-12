@@ -4,14 +4,17 @@ import { createLogger } from '../logger.js'
 import type { QueuePort } from './ports.js'
 import { failed, ok, type Result } from './result.js'
 import { runLoop, runOnce } from './service.js'
-import type { Candidate } from '../core/types.js'
+import type { Candidate, PullRequest } from '../core/types.js'
 
 const REPOS = [
   { owner: 'o', name: 'a' },
   { owner: 'o', name: 'b' },
 ]
 
-function setup(open: (repo: string) => Result<Candidate[]> = () => ok([])) {
+function setup(
+  open: (repo: string) => Result<Candidate[]> = () => ok([]),
+  checks: PullRequest['checks'] = 'passed'
+) {
   const seen: string[] = []
   const lines: string[] = []
   const port: QueuePort = {
@@ -21,7 +24,7 @@ function setup(open: (repo: string) => Result<Candidate[]> = () => ok([])) {
       if (!result.ok) return result
       return ok(result.value.map((pull) => ({ ...pull, title: 'title' })))
     },
-    load: async (_repo, number) => ok(pull(number)),
+    load: async (_repo, number) => ok(pull(number, { checks })),
     update: async () => ok(undefined),
     activate: async () => ok(undefined),
     deactivate: async () => ok(undefined),
@@ -71,6 +74,59 @@ describe('onPass', () => {
   })
 })
 
+describe('how long runLoop waits', () => {
+  async function waits(
+    setupArgs: Parameters<typeof setup>,
+    input: { pollSeconds: number; activePollSeconds: number }
+  ): Promise<number[]> {
+    const { port, log } = setup(...setupArgs)
+    const stop = new AbortController()
+    const seen: number[] = []
+    await runLoop({
+      ...base,
+      repos: [REPOS[0] ?? { owner: 'o', name: 'a' }],
+      port,
+      log,
+      ...input,
+      signal: stop.signal,
+      sleep: async (seconds) => {
+        seen.push(seconds)
+        stop.abort()
+      },
+    })
+    return seen
+  }
+
+  const queued = () => ok([pull(1)])
+
+  it('looks again soon while a pull request is waiting for its checks', async () => {
+    expect(await waits([queued, 'pending'], { pollSeconds: 60, activePollSeconds: 15 })).toEqual([
+      15,
+    ])
+  })
+
+  it('looks again soon after it did something', async () => {
+    expect(await waits([queued, 'passed'], { pollSeconds: 60, activePollSeconds: 15 })).toEqual([
+      15,
+    ])
+  })
+
+  it('takes its time when there is nobody in the queue', async () => {
+    expect(await waits([], { pollSeconds: 60, activePollSeconds: 15 })).toEqual([60])
+  })
+
+  it('never waits more than the normal time because the other one is longer', async () => {
+    expect(await waits([queued, 'pending'], { pollSeconds: 20, activePollSeconds: 90 })).toEqual([
+      20,
+    ])
+  })
+
+  it('waits as long as GitHub asked when that is longer than both', async () => {
+    const limited = () => failed('rate limited', 300)
+    expect(await waits([limited], { pollSeconds: 60, activePollSeconds: 15 })).toEqual([300])
+  })
+})
+
 describe('runLoop', () => {
   it('repeats every poll interval until it is told to stop', async () => {
     const { port, seen, log } = setup()
@@ -82,6 +138,7 @@ describe('runLoop', () => {
       port,
       log,
       pollSeconds: 60,
+      activePollSeconds: 15,
       signal: stop.signal,
       sleep: async (seconds) => {
         waits.push(seconds)
@@ -102,6 +159,7 @@ describe('runLoop', () => {
       port,
       log,
       pollSeconds: 60,
+      activePollSeconds: 15,
       signal: stop.signal,
       sleep: async (seconds) => {
         waits.push(seconds)
@@ -121,6 +179,7 @@ describe('runLoop', () => {
       port,
       log,
       pollSeconds: 60,
+      activePollSeconds: 15,
       signal: stop.signal,
       sleep: async () => undefined,
     })
@@ -138,6 +197,7 @@ describe('runLoop', () => {
       port,
       log,
       pollSeconds: 5,
+      activePollSeconds: 5,
       signal: stop.signal,
       sleep: async () => {
         if (++sleeps === 2) stop.abort()

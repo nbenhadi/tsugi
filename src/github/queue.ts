@@ -7,9 +7,10 @@ import { failed, ok, type Result } from '../runner/result.js'
 import { loadChecks } from './actions.js'
 import { checksState } from './checks.js'
 import type { Client } from './client.js'
-import { isJson, jsonOf, labelsOf, textOf, timeOf } from './shape.js'
+import { jsonOf, labelsOf, textOf, timeOf } from './shape.js'
 
 interface QueueOptions {
+  baseBranch: string
   queueLabel: string
   failedLabel: string
   activeLabel: string
@@ -25,7 +26,6 @@ interface Cached {
 
 function toListed(raw: unknown): Listed[] {
   const item = jsonOf(raw)
-  if (!isJson(item.pull_request)) return []
   return [
     {
       number: Number(item.number),
@@ -46,7 +46,8 @@ export function createGithubQueue(client: Client, options: QueueOptions): QueueP
 
   async function listOpen(repo: RepoRef): Promise<Result<Listed[]>> {
     const key = `${repo.owner}/${repo.name}`
-    const path = `/repos/${key}/issues?state=open&labels=${encodeURIComponent(options.queueLabel)}&per_page=100`
+    const base = encodeURIComponent(options.baseBranch)
+    const path = `/repos/${key}/pulls?state=open&base=${base}&per_page=100`
     const known = cache.get(key)
     const reply = await client.get(path, known?.etag)
     if (!reply.ok) return reply
@@ -71,12 +72,13 @@ export function createGithubQueue(client: Client, options: QueueOptions): QueueP
     const checks = await loadChecks(client, base, sha)
     if (!checks.ok) return checks
     const state = textOf(body.mergeable_state)
+    const committedAt = timeOf(jsonOf(jsonOf(jsonOf(commit.value.body).commit).committer).date)
     return ok({
       number,
       labels: labelsOf(body.labels),
       createdAt: timeOf(body.created_at),
       headSha: sha,
-      headUpdatedAt: timeOf(jsonOf(jsonOf(jsonOf(commit.value.body).commit).committer).date),
+      headUpdatedAt: Math.max(committedAt, timeOf(body.updated_at)),
       draft: body.draft === true,
       conflicts: body.mergeable === false || state === 'dirty',
       behind: state === 'behind',
