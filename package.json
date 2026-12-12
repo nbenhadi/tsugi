@@ -1,6 +1,6 @@
 {
   "name": "tsugi",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A merge queue for GitHub. It merges pull requests one at a time.",
   "license": "MIT",
   "type": "module",

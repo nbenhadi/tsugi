@@ -133,9 +133,13 @@ describe('dry run', () => {
         calls.push(`${init.method} ${url}`)
         if (url.includes('/issues?')) return new Response(JSON.stringify([issue]), { status: 200 })
         if (url.endsWith('/pulls/5')) return new Response(JSON.stringify(pullBody), { status: 200 })
-        if (url.includes('/check-runs')) {
-          const runs = { check_runs: [{ name: 'ci', status: 'completed', conclusion: 'success' }] }
+        if (url.includes('/actions/runs?')) {
+          const runs = { workflow_runs: [{ id: 11, created_at: '2026-12-12T11:00:00Z' }] }
           return new Response(JSON.stringify(runs), { status: 200 })
+        }
+        if (url.includes('/actions/runs/11/jobs')) {
+          const jobs = { jobs: [{ name: 'ci', status: 'completed', conclusion: 'success' }] }
+          return new Response(JSON.stringify(jobs), { status: 200 })
         }
         return new Response('{"commit":{"committer":{"date":"2026-12-12T11:00:00Z"}}}', {
           status: 200,
