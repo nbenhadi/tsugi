@@ -3,7 +3,7 @@ import { createStatus } from '../status/store.js'
 import { PAGE } from './page.js'
 import { createWebServer } from './server.js'
 
-const INFO = { dryRun: true, pollSeconds: 60, repos: ['o/a'] }
+const INFO = { dryRun: true, pollSeconds: 60, version: '0.1.1 (634f527)', repos: ['o/a'] }
 
 function setup(password?: string) {
   const status = createStatus({
@@ -50,6 +50,7 @@ describe('the page', () => {
   })
 
   it('never writes data into the page as html', () => {
+    expect(PAGE).toContain('id="version"')
     expect(PAGE).not.toContain('innerHTML')
     expect(PAGE).not.toContain('outerHTML')
     expect(PAGE).not.toContain('insertAdjacentHTML')
@@ -81,6 +82,7 @@ describe('the data', () => {
     expect(body).toMatchObject({
       dryRun: true,
       pollSeconds: 60,
+      version: '0.1.1 (634f527)',
       repos: [{ name: 'o/a' }],
       logs: [{ level: 'info' }],
     })

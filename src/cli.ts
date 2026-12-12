@@ -5,6 +5,7 @@ import { createGithubQueue } from './github/queue.js'
 import { createLogger } from './logger.js'
 import { runLoop, runOnce } from './runner/service.js'
 import { createStatus } from './status/store.js'
+import { describeVersion, REVISION, VERSION } from './version.js'
 import { listenWeb } from './web/listen.js'
 
 export interface Output {
@@ -99,6 +100,7 @@ function observe(config: Config, output: Output) {
     info: {
       dryRun: config.dryRun,
       pollSeconds: config.pollSeconds,
+      version: describeVersion(VERSION, REVISION),
       repos: config.repos.map((repo) => `${repo.owner}/${repo.name}`),
     },
   })
@@ -127,7 +129,11 @@ async function start(config: Config, output: Output, deps: Deps): Promise<number
     }
     input.log.info('web page open', { port: opened.value })
   }
-  input.log.info('started', { repos: config.repos.length, dryRun: config.dryRun })
+  input.log.info('started', {
+    version: describeVersion(VERSION, REVISION),
+    repos: config.repos.length,
+    dryRun: config.dryRun,
+  })
   await runLoop({
     ...input,
     pollSeconds: config.pollSeconds,

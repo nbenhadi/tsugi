@@ -14,6 +14,7 @@ const textFiles: Plugin = {
 
 export default defineConfig({
   plugins: [textFiles],
+  define: { __VERSION__: JSON.stringify('0.0.0-test'), __REVISION__: JSON.stringify('abc1234') },
   test: {
     include: ['src/**/*.test.ts'],
     coverage: {
