@@ -4,9 +4,10 @@ import type { Listed } from '../core/view.js'
 import { failMessage } from '../messages.js'
 import type { MergeOutcome, QueuePort } from '../runner/ports.js'
 import { failed, ok, type Result } from '../runner/result.js'
-import { checksState, type CheckRun } from './checks.js'
+import { loadChecks } from './actions.js'
+import { checksState } from './checks.js'
 import type { Client } from './client.js'
-import { isJson, jsonOf, labelsOf, listOf, textOf, timeOf } from './shape.js'
+import { isJson, jsonOf, labelsOf, textOf, timeOf } from './shape.js'
 
 interface QueueOptions {
   queueLabel: string
@@ -33,14 +34,6 @@ function toListed(raw: unknown): Listed[] {
       createdAt: timeOf(item.created_at),
     },
   ]
-}
-
-function toRuns(body: unknown): CheckRun[] {
-  return listOf(jsonOf(body).check_runs).map((raw) => {
-    const run = jsonOf(raw)
-    const conclusion = typeof run.conclusion === 'string' ? run.conclusion : null
-    return { name: textOf(run.name), status: textOf(run.status), conclusion }
-  })
 }
 
 function problem<T>(result: Result<T>): Result<never> | undefined {
@@ -75,8 +68,8 @@ export function createGithubQueue(client: Client, options: QueueOptions): QueueP
     const sha = textOf(jsonOf(body.head).sha)
     const commit = await client.get(`${base}/commits/${sha}`)
     if (!commit.ok) return commit
-    const runs = await client.get(`${base}/commits/${sha}/check-runs?per_page=100`)
-    if (!runs.ok) return runs
+    const checks = await loadChecks(client, base, sha)
+    if (!checks.ok) return checks
     const state = textOf(body.mergeable_state)
     return ok({
       number,
@@ -87,7 +80,7 @@ export function createGithubQueue(client: Client, options: QueueOptions): QueueP
       draft: body.draft === true,
       conflicts: body.mergeable === false || state === 'dirty',
       behind: state === 'behind',
-      checks: checksState(toRuns(runs.value.body), options.requiredChecks),
+      checks: checksState(checks.value, options.requiredChecks),
     })
   }
 
