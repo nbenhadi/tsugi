@@ -64,6 +64,31 @@ describe('a pull request that cannot go on', () => {
   })
 })
 
+describe('turning on its checks', () => {
+  const idle = { labels: ['queue'] }
+
+  it('activates the one whose turn it is, so its checks can start', () => {
+    expect(next([pull(1, idle)])).toEqual({ kind: 'activate', number: 1 })
+  })
+
+  it('activates before updating, because the update starts the checks', () => {
+    expect(next([pull(1, { ...idle, behind: true })])).toEqual({ kind: 'activate', number: 1 })
+  })
+
+  it('activates even when it shows checks that passed, they may have been skipped', () => {
+    expect(next([pull(1, { ...idle, checks: 'passed' })])).toMatchObject({ kind: 'activate' })
+  })
+
+  it('does not activate the pull requests that wait', () => {
+    expect(next([pull(1, idle), pull(2)])).toMatchObject({ kind: 'merge', number: 2 })
+  })
+
+  it('still fails a draft or one with conflicts without activating it', () => {
+    expect(next([pull(1, { ...idle, draft: true })])).toMatchObject({ kind: 'fail' })
+    expect(next([pull(1, { ...idle, conflicts: true })])).toMatchObject({ kind: 'fail' })
+  })
+})
+
 describe('bringing it up to date', () => {
   it('updates it with the base branch when it is behind', () => {
     expect(next([pull(1, { behind: true })])).toEqual({ kind: 'update', number: 1 })

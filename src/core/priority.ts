@@ -1,6 +1,6 @@
-import type { PullRequest, Rules } from './types.js'
+import type { Candidate, Rules } from './types.js'
 
-export function rankOf(pull: PullRequest, rules: Rules): number {
+export function rankOf(pull: Candidate, rules: Rules): number {
   const ranks = pull.labels
     .map((label) => rules.priorityLabels.indexOf(label))
     .filter((index) => index !== -1)
@@ -8,7 +8,7 @@ export function rankOf(pull: PullRequest, rules: Rules): number {
   return Math.floor(rules.priorityLabels.length / 2)
 }
 
-export function byTurn(rules: Rules): (a: PullRequest, b: PullRequest) => number {
+export function byTurn(rules: Rules): (a: Candidate, b: Candidate) => number {
   return (a, b) =>
     rankOf(a, rules) - rankOf(b, rules) || a.createdAt - b.createdAt || a.number - b.number
 }

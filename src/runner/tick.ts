@@ -1,0 +1,96 @@
+import type { RepoRef } from '../config/env.js'
+import { decide } from '../core/decide.js'
+import { nextInTurn, staleActive } from '../core/queue.js'
+import type { Candidate, Decision, Rules } from '../core/types.js'
+import type { Logger } from '../logger.js'
+import type { QueuePort } from './ports.js'
+
+export type TickOutcome = 'none' | 'not_ready' | 'done' | 'changed' | 'dry' | 'error'
+
+export interface TickReport {
+  outcome: TickOutcome
+  decision?: Decision
+  error?: string
+  waitSeconds?: number
+}
+
+interface TickInput {
+  repo: RepoRef
+  port: QueuePort
+  rules: Rules
+  now: number
+  dryRun: boolean
+  log: Logger
+}
+
+function problem(error: string, waitSeconds?: number): TickReport {
+  return waitSeconds === undefined
+    ? { outcome: 'error', error }
+    : { outcome: 'error', error, waitSeconds }
+}
+
+const DONE: Record<'activate' | 'update', string> = { activate: 'activated', update: 'updated' }
+
+async function act(input: TickInput, decision: Decision, sha: string): Promise<TickReport> {
+  const { repo, port, log } = input
+  if (decision.kind === 'idle' || decision.kind === 'wait') return { outcome: 'none', decision }
+  const where = { pull: decision.number }
+  if (input.dryRun) {
+    log.info(`would ${decision.kind}`, where)
+    return { outcome: 'dry', decision }
+  }
+  if (decision.kind === 'merge') {
+    const merged = await port.merge(repo, decision.number, decision.sha)
+    if (!merged.ok) return problem(merged.error, merged.waitSeconds)
+    log.info(merged.value === 'merged' ? 'merged' : 'head changed, merge skipped', where)
+    return { outcome: merged.value === 'merged' ? 'done' : 'changed', decision }
+  }
+  const done =
+    decision.kind === 'fail'
+      ? await port.fail(repo, decision.number, decision.reason)
+      : await (decision.kind === 'activate'
+          ? port.activate(repo, decision.number)
+          : port.update(repo, decision.number, sha))
+  if (!done.ok) return problem(done.error, done.waitSeconds)
+  log.info(decision.kind === 'fail' ? `failed: ${decision.reason}` : DONE[decision.kind], where)
+  return { outcome: 'done', decision }
+}
+
+async function evaluate(input: TickInput, first: Candidate | undefined): Promise<TickReport> {
+  const { repo, port, rules, now, log } = input
+  if (!first) {
+    log.debug('the queue is empty', { repo: `${repo.owner}/${repo.name}` })
+    return { outcome: 'none', decision: { kind: 'idle' } }
+  }
+  const loaded = await port.load(repo, first.number)
+  if (!loaded.ok) return problem(loaded.error, loaded.waitSeconds)
+  if (!loaded.value) {
+    log.debug('not ready yet', { pull: first.number })
+    return { outcome: 'not_ready' }
+  }
+  const decision = decide({ pulls: [loaded.value], now }, rules)
+  log.debug(`decision: ${decision.kind}`, { pull: first.number })
+  return act(input, decision, loaded.value.headSha)
+}
+
+async function sweep(input: TickInput, stale: Candidate[]): Promise<TickReport | undefined> {
+  for (const pull of stale) {
+    if (input.dryRun) {
+      input.log.info('would deactivate', { pull: pull.number })
+      continue
+    }
+    const cleared = await input.port.deactivate(input.repo, pull.number)
+    if (!cleared.ok) return problem(cleared.error, cleared.waitSeconds)
+    input.log.info('deactivated', { pull: pull.number })
+  }
+  return undefined
+}
+
+export async function tick(input: TickInput): Promise<TickReport> {
+  const open = await input.port.listOpen(input.repo)
+  if (!open.ok) return problem(open.error, open.waitSeconds)
+  const first = nextInTurn(open.value, input.rules)
+  const report = await evaluate(input, first)
+  if (report.outcome === 'error') return report
+  return (await sweep(input, staleActive(open.value, first, input.rules))) ?? report
+}

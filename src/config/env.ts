@@ -16,6 +16,7 @@ export interface Config {
   baseBranch: string
   queueLabel: string
   failedLabel: string
+  activeLabel: string
   priorityLabels: string[]
   mergeMethod: MergeMethod
   requiredChecks: string[]
@@ -118,6 +119,7 @@ const schema = z.object({
   TSUGI_BASE_BRANCH: text('dev'),
   TSUGI_QUEUE_LABEL: text('queue'),
   TSUGI_FAILED_LABEL: text('queue: failed'),
+  TSUGI_ACTIVE_LABEL: text('queue: active'),
   TSUGI_PRIORITY_LABELS: list(DEFAULT_PRIORITIES),
   TSUGI_MERGE_METHOD: choice(['squash', 'merge', 'rebase'], 'squash'),
   TSUGI_REQUIRED_CHECKS: list(['ci']),
@@ -133,6 +135,10 @@ function crossErrors(value: Parsed): string[] {
   const errors: string[] = []
   if (value.TSUGI_FAILED_LABEL === value.TSUGI_QUEUE_LABEL) {
     errors.push('TSUGI_FAILED_LABEL: must not be the same as TSUGI_QUEUE_LABEL')
+  }
+  const taken = [value.TSUGI_QUEUE_LABEL, value.TSUGI_FAILED_LABEL]
+  if (taken.includes(value.TSUGI_ACTIVE_LABEL)) {
+    errors.push('TSUGI_ACTIVE_LABEL: must not be the same as the queue or the failed label')
   }
   if (new Set(value.TSUGI_PRIORITY_LABELS).size !== value.TSUGI_PRIORITY_LABELS.length) {
     errors.push('TSUGI_PRIORITY_LABELS: must not repeat a label')
@@ -167,6 +173,7 @@ export function loadConfig(env: Env): ConfigResult {
       baseBranch: value.TSUGI_BASE_BRANCH,
       queueLabel: value.TSUGI_QUEUE_LABEL,
       failedLabel: value.TSUGI_FAILED_LABEL,
+      activeLabel: value.TSUGI_ACTIVE_LABEL,
       priorityLabels: value.TSUGI_PRIORITY_LABELS,
       mergeMethod: value.TSUGI_MERGE_METHOD,
       requiredChecks: value.TSUGI_REQUIRED_CHECKS,

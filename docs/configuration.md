@@ -21,19 +21,20 @@ The token needs these permissions on those repositories.
 
 ## Optional
 
-| Variable                   | Default                                                          | Description                                                               |
-| -------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `TSUGI_BASE_BRANCH`        | `dev`                                                            | The branch the pull requests are merged into                              |
-| `TSUGI_QUEUE_LABEL`        | `queue`                                                          | The label that puts a pull request in the queue                           |
-| `TSUGI_FAILED_LABEL`       | `queue: failed`                                                  | The label a pull request gets when it fails. It cannot be the queue label |
-| `TSUGI_PRIORITY_LABELS`    | `priority: urgent,priority: high,priority: normal,priority: low` | From the most to the least urgent. A label cannot be repeated             |
-| `TSUGI_MERGE_METHOD`       | `squash`                                                         | `squash`, `merge` or `rebase`                                             |
-| `TSUGI_REQUIRED_CHECKS`    | `ci`                                                             | The checks that must pass before a merge, separated by commas             |
-| `TSUGI_POLL_SECONDS`       | `60`                                                             | How often GitHub is asked for news. At least 5                            |
-| `TSUGI_CI_TIMEOUT_MINUTES` | `30`                                                             | How long to wait for the checks of a pull request. At least 1             |
-| `TSUGI_DRY_RUN`            | `false`                                                          | `true`, `1` or `yes` for on. `false`, `0` or `no` for off                 |
-| `TSUGI_LOG_LEVEL`          | `info`                                                           | `debug`, `info`, `warn` or `error`                                        |
-| `GITHUB_API_URL`           | `https://api.github.com`                                         | Only for GitHub Enterprise. It must be a full address                     |
+| Variable                   | Default                                                          | Description                                                                                                       |
+| -------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `TSUGI_BASE_BRANCH`        | `dev`                                                            | The branch the pull requests are merged into                                                                      |
+| `TSUGI_QUEUE_LABEL`        | `queue`                                                          | The label that puts a pull request in the queue                                                                   |
+| `TSUGI_FAILED_LABEL`       | `queue: failed`                                                  | The label a pull request gets when it fails. It cannot be the queue label                                         |
+| `TSUGI_ACTIVE_LABEL`       | `queue: active`                                                  | The label of the pull request whose turn it is. Its CI starts with it. It cannot be the queue or the failed label |
+| `TSUGI_PRIORITY_LABELS`    | `priority: urgent,priority: high,priority: normal,priority: low` | From the most to the least urgent. A label cannot be repeated                                                     |
+| `TSUGI_MERGE_METHOD`       | `squash`                                                         | `squash`, `merge` or `rebase`                                                                                     |
+| `TSUGI_REQUIRED_CHECKS`    | `ci`                                                             | The checks that must pass before a merge, separated by commas                                                     |
+| `TSUGI_POLL_SECONDS`       | `60`                                                             | How often GitHub is asked for news. At least 5                                                                    |
+| `TSUGI_CI_TIMEOUT_MINUTES` | `30`                                                             | How long to wait for the checks of a pull request. At least 1                                                     |
+| `TSUGI_DRY_RUN`            | `false`                                                          | `true`, `1` or `yes` for on. `false`, `0` or `no` for off                                                         |
+| `TSUGI_LOG_LEVEL`          | `info`                                                           | `debug`, `info`, `warn` or `error`                                                                                |
+| `GITHUB_API_URL`           | `https://api.github.com`                                         | Only for GitHub Enterprise. It must be a full address                                                             |
 
 ## Checking it
 

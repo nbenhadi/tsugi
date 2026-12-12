@@ -16,6 +16,15 @@ The queue is sorted by these rules, and only the first pull request is worked on
 
 A pull request with no priority label counts as `normal`, which is the label in the middle of the list (the position of the list length divided by two, rounded down).
 
+## The CI of the others
+
+Only the pull request whose turn it is has the active label, and the CI of the repository is set to run only for pull requests that have it. The others do not use the CI while they wait.
+
+- Tsugi adds the active label to the first pull request. The CI starts from the label.
+- It takes the label away from every other pull request, and from one that fails.
+- A check that is required and was skipped does not count as passed. Tsugi waits for it to run.
+- The repository needs a workflow that reacts to the active label. The CI of Mirror is an example.
+
 ## What happens to the first one
 
 The checks are made in this order, and the first that applies decides.
@@ -24,12 +33,13 @@ The checks are made in this order, and the first that applies decides.
 | ----- | ----------------------------------------------- | -------------------------------- |
 | 1     | It is a draft                                   | `fail` with `draft`              |
 | 2     | It has conflicts with the base branch           | `fail` with `conflicts`          |
-| 3     | The base branch has moved on and it is behind   | `update`                         |
-| 4     | The required checks passed                      | `merge`, with the commit sha     |
-| 5     | The required checks failed                      | `fail` with `checks_failed`      |
-| 6     | The head changed longer ago than the CI timeout | `fail` with `timeout`            |
-| 7     | The checks are running                          | `wait` with `checks_running`     |
-| 8     | The checks have not started                     | `wait` with `checks_not_started` |
+| 3     | It has no active label yet                      | `activate`                       |
+| 4     | The base branch has moved on and it is behind   | `update`                         |
+| 5     | The required checks passed                      | `merge`, with the commit sha     |
+| 6     | The required checks failed                      | `fail` with `checks_failed`      |
+| 7     | The head changed longer ago than the CI timeout | `fail` with `timeout`            |
+| 8     | The checks are running                          | `wait` with `checks_running`     |
+| 9     | The checks have not started                     | `wait` with `checks_not_started` |
 
 When there is nobody in the queue the decision is `idle`.
 
