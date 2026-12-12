@@ -190,6 +190,36 @@ describe('the active label', () => {
   })
 })
 
+describe('what it writes in the logs', () => {
+  it('writes the failure of a pull request as a warning, so it does not go by as news', async () => {
+    const { lines } = await run({
+      open: ok([pull(1)]),
+      loaded: ok(pull(1, { checks: 'failed' })),
+    })
+    expect(lines.filter((line) => line.includes(' warn '))).toEqual([
+      expect.stringContaining('failed: checks_failed pull=1'),
+    ])
+    expect(lines.some((line) => line.includes(' info failed'))).toBe(false)
+  })
+
+  it('keeps the good news as information', async () => {
+    const { lines } = await run({ open: ok([pull(1)]) })
+    expect(lines.some((line) => / info merged /.test(line))).toBe(true)
+    expect(lines.some((line) => line.includes(' warn '))).toBe(false)
+  })
+
+  it('says the repository when it takes the active label away too', async () => {
+    const stale = pull(4, { labels: ['queue', 'queue: active', 'queue: failed'] })
+    const { lines } = await run({ open: ok([stale]) })
+    expect(lines.find((line) => line.includes('deactivated'))).toContain('repo=nbenhadi/mirror')
+  })
+
+  it('says the repository in the lines about a pull request', async () => {
+    const { lines } = await run({ open: ok([pull(1)]) })
+    expect(lines.find((line) => line.includes('merged'))).toContain('repo=nbenhadi/mirror')
+  })
+})
+
 describe('a dry run', () => {
   it('says what it would do and changes nothing', async () => {
     const { report, calls, lines } = await run({ open: ok([pull(1)]) }, true)

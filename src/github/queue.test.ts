@@ -5,6 +5,7 @@ import { createGithubQueue } from './queue.js'
 
 const REPO = { owner: 'o', name: 'r' }
 const OPTIONS = {
+  baseBranch: 'dev',
   queueLabel: 'queue',
   failedLabel: 'queue: failed',
   activeLabel: 'queue: active',
@@ -36,13 +37,12 @@ function fake(routes: Record<string, Route>) {
   return { client, calls, bodies }
 }
 
-const ISSUES = '/repos/o/r/issues?state=open&labels=queue&per_page=100'
-const issue = (number: number, labels: string[], created = '2026-12-10T10:00:00Z') => ({
+const PULLS = '/repos/o/r/pulls?state=open&base=dev&per_page=100'
+const listed = (number: number, labels: string[], created = '2026-12-10T10:00:00Z') => ({
   number,
   title: 'a title',
   created_at: created,
   labels: labels.map((name) => ({ name })),
-  pull_request: {},
 })
 const pullBody = (extra: object = {}) => ({
   number: 5,
@@ -66,8 +66,8 @@ function loadRoutes(pull: object = pullBody(), jobs: unknown = JOBS): Record<str
 }
 
 describe('listOpen', () => {
-  it('lists the pull requests with the queue label', async () => {
-    const { client } = fake({ [`GET ${ISSUES}`]: reply(200, [issue(5, ['queue', 'bug'])], 'e1') })
+  it('lists the open pull requests to the base branch, with their labels', async () => {
+    const { client } = fake({ [`GET ${PULLS}`]: reply(200, [listed(5, ['queue', 'bug'])], 'e1') })
     const result = await createGithubQueue(client, OPTIONS).listOpen(REPO)
     expect(result).toEqual({
       ok: true,
@@ -82,29 +82,36 @@ describe('listOpen', () => {
     })
   })
 
-  it('leaves out plain issues', async () => {
-    const plain = { ...issue(6, ['queue']), pull_request: undefined }
-    const { client } = fake({ [`GET ${ISSUES}`]: reply(200, [plain, issue(5, ['queue'])]) })
-    const result = await createGithubQueue(client, OPTIONS).listOpen(REPO)
-    expect(result.ok && result.value.map((pull) => pull.number)).toEqual([5])
+  it('asks only for the pull requests to the branch it was told', async () => {
+    const path = '/repos/o/r/pulls?state=open&base=release&per_page=100'
+    const { client, calls } = fake({ [`GET ${path}`]: reply(200, []) })
+    await createGithubQueue(client, { ...OPTIONS, baseBranch: 'release' }).listOpen(REPO)
+    expect(calls).toEqual([`GET ${path}`])
+  })
+
+  it('writes a branch with a bar in a way the address can carry', async () => {
+    const path = '/repos/o/r/pulls?state=open&base=feat%2Fx&per_page=100'
+    const { client, calls } = fake({ [`GET ${path}`]: reply(200, []) })
+    await createGithubQueue(client, { ...OPTIONS, baseBranch: 'feat/x' }).listOpen(REPO)
+    expect(calls).toEqual([`GET ${path}`])
   })
 
   it('reuses the last list when GitHub says nothing changed', async () => {
     let step = 0
     const { client, calls } = fake({
-      [`GET ${ISSUES}`]: () =>
-        step++ === 0 ? reply(200, [issue(5, ['queue'])], 'e1') : reply(304),
-      [`GET ${ISSUES} etag`]: () => reply(304),
+      [`GET ${PULLS}`]: () =>
+        step++ === 0 ? reply(200, [listed(5, ['queue'])], 'e1') : reply(304),
+      [`GET ${PULLS} etag`]: () => reply(304),
     })
     const queue = createGithubQueue(client, OPTIONS)
     const first = await queue.listOpen(REPO)
     const second = await queue.listOpen(REPO)
     expect(second).toEqual(first)
-    expect(calls).toEqual([`GET ${ISSUES}`, `GET ${ISSUES} etag`])
+    expect(calls).toEqual([`GET ${PULLS}`, `GET ${PULLS} etag`])
   })
 
   it('passes on an error', async () => {
-    const { client } = fake({ [`GET ${ISSUES}`]: failed('github 502: boom') })
+    const { client } = fake({ [`GET ${PULLS}`]: failed('github 502: boom') })
     expect(await createGithubQueue(client, OPTIONS).listOpen(REPO)).toEqual({
       ok: false,
       error: 'github 502: boom',
@@ -112,7 +119,7 @@ describe('listOpen', () => {
   })
 
   it('fails when the answer is not a list', async () => {
-    const { client } = fake({ [`GET ${ISSUES}`]: reply(200, { nope: true }) })
+    const { client } = fake({ [`GET ${PULLS}`]: reply(200, { nope: true }) })
     const result = await createGithubQueue(client, OPTIONS).listOpen(REPO)
     expect(result.ok).toBe(false)
   })
@@ -136,6 +143,18 @@ describe('load', () => {
         checks: 'passed',
       },
     })
+  })
+
+  it('counts the time from the last thing that happened to the pull request, if it is later than the commit', async () => {
+    const { client } = fake(loadRoutes(pullBody({ updated_at: '2026-12-12T12:30:00Z' })))
+    const result = await createGithubQueue(client, OPTIONS).load(REPO, 5)
+    expect(result.ok && result.value?.headUpdatedAt).toBe(Date.parse('2026-12-12T12:30:00Z'))
+  })
+
+  it('counts the time from the commit if it is later than the last thing that happened', async () => {
+    const { client } = fake(loadRoutes(pullBody({ updated_at: '2026-12-12T09:00:00Z' })))
+    const result = await createGithubQueue(client, OPTIONS).load(REPO, 5)
+    expect(result.ok && result.value?.headUpdatedAt).toBe(Date.parse('2026-12-12T11:50:00Z'))
   })
 
   it('knows a pull request is behind', async () => {

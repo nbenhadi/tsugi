@@ -13,8 +13,18 @@ function isFinished(run: CheckRun, required: string[]): boolean {
   return !(required.includes(run.name) && run.conclusion === 'skipped')
 }
 
+function isReal(run: CheckRun): boolean {
+  return run.status === 'completed' && run.conclusion !== 'skipped'
+}
+
 function latestByName(runs: CheckRun[]): CheckRun[] {
-  return [...new Map(runs.map((run) => [run.name, run])).values()]
+  const latest = new Map<string, CheckRun>()
+  for (const run of runs) {
+    const known = latest.get(run.name)
+    const hidesResult = known !== undefined && isReal(known) && run.conclusion === 'skipped'
+    if (!hidesResult) latest.set(run.name, run)
+  }
+  return [...latest.values()]
 }
 
 export function checksState(runs: CheckRun[], required: string[]): ChecksState {

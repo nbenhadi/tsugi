@@ -58,6 +58,7 @@ function describe(config: Config): string[] {
     `merge method: ${config.mergeMethod}`,
     `required checks: ${config.requiredChecks.join(', ')}`,
     `poll every: ${config.pollSeconds} seconds`,
+    `poll every while it works: ${config.activePollSeconds} seconds`,
     `CI timeout: ${config.ciTimeoutMinutes} minutes`,
     `dry run: ${config.dryRun ? 'yes' : 'no'}`,
     describeWeb(config),
@@ -130,6 +131,7 @@ async function start(config: Config, output: Output, deps: Deps): Promise<number
   await runLoop({
     ...input,
     pollSeconds: config.pollSeconds,
+    activePollSeconds: config.activePollSeconds,
     signal,
     sleep: (seconds) => sleep(seconds, signal),
   })

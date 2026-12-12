@@ -45,4 +45,7 @@ When there is nobody in the queue the decision is `idle`.
 
 - An update comes before a merge even if the checks passed, because they were for the old base branch. After the update there is a new head commit and its checks start again.
 - The merge carries the sha of the commit that was tested, so a merge can be refused if the head changed after.
-- The CI timeout counts from the last change of the head commit.
+- The CI timeout counts from the last thing that happened to the pull request, which is the later of its last commit and its last change, such as a label. A commit that is old when the pull request joins the queue does not run out of time.
+- A check that was skipped never takes away a result that already passed or failed for the same commit. A new run that is going does.
+- It only looks at the pull requests to `TSUGI_BASE_BRANCH`. A pull request on top of another one is left alone.
+- It looks again sooner, every `TSUGI_ACTIVE_POLL_SECONDS`, while a pull request is waiting for its checks or it has just done something, so a merge does not wait for the next normal pass.
