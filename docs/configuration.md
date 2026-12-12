@@ -9,14 +9,14 @@ Tsugi reads these variables from the environment. When a `.env` file is in the f
 | `GITHUB_TOKEN` | A fine-grained personal access token for the repositories                                    |
 | `TSUGI_REPOS`  | The repositories to watch, as `owner/name`, separated by commas. Each one is taken only once |
 
-The token needs these permissions on those repositories.
+The token needs these permissions on those repositories. The results of the CI are read from the runs of GitHub Actions, because a fine-grained personal access token cannot read check runs.
 
 | Permission    | Access     |
 | ------------- | ---------- |
 | Contents      | Read/write |
 | Pull requests | Read/write |
 | Issues        | Read/write |
-| Checks        | Read       |
+| Actions       | Read       |
 | Metadata      | Read       |
 
 ## Optional

@@ -53,13 +53,15 @@ const pullBody = (extra: object = {}) => ({
   ...extra,
 })
 const COMMIT = { commit: { committer: { date: '2026-12-12T11:50:00Z' } } }
-const RUNS = { check_runs: [{ name: 'ci', status: 'completed', conclusion: 'success' }] }
+const RUNS = { workflow_runs: [{ id: 11, created_at: '2026-12-12T11:51:00Z' }] }
+const JOBS = { jobs: [{ name: 'ci', status: 'completed', conclusion: 'success' }] }
 
-function loadRoutes(pull: object = pullBody(), runs: unknown = RUNS): Record<string, Route> {
+function loadRoutes(pull: object = pullBody(), jobs: unknown = JOBS): Record<string, Route> {
   return {
     'GET /repos/o/r/pulls/5': reply(200, pull),
     'GET /repos/o/r/commits/abc': reply(200, COMMIT),
-    'GET /repos/o/r/commits/abc/check-runs?per_page=100': reply(200, runs),
+    'GET /repos/o/r/actions/runs?head_sha=abc&per_page=100': reply(200, RUNS),
+    'GET /repos/o/r/actions/runs/11/jobs?filter=latest&per_page=100': reply(200, jobs),
   }
 }
 
