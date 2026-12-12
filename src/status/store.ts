@@ -32,6 +32,7 @@ export interface Snapshot {
   now: number
   dryRun: boolean
   pollSeconds: number
+  version: string
   memoryMb: number
   repos: RepoSnapshot[]
 }
@@ -42,7 +43,7 @@ interface StatusOptions {
   now: () => number
   startedAt: number
   memory: () => number
-  info: { dryRun: boolean; pollSeconds: number; repos: string[] }
+  info: { dryRun: boolean; pollSeconds: number; version: string; repos: string[] }
   logLimit?: number
 }
 
@@ -77,6 +78,7 @@ export function createStatus(options: StatusOptions): Status {
       now: options.now(),
       dryRun: options.info.dryRun,
       pollSeconds: options.info.pollSeconds,
+      version: options.info.version,
       memoryMb: Math.round(options.memory() / MEGABYTE),
       repos: [...repos.values()],
     }

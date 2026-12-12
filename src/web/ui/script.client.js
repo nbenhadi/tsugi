@@ -79,6 +79,7 @@ function chips(s) {
   box.appendChild(chip('up ' + uptime(Date.now() - s.startedAt)))
   box.appendChild(chip('every ' + s.pollSeconds + 's'))
   box.appendChild(chip(s.memoryMb + ' MB'))
+  document.getElementById('version').textContent = 'v' + s.version
 }
 function chip(text, cls) {
   return el('span', text, 'chip' + (cls ? ' ' + cls : ''))

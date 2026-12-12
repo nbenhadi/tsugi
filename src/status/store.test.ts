@@ -3,7 +3,7 @@ import { describeDecision } from '../core/describe.js'
 import { createStatus, type StatusEvent } from './store.js'
 import type { TickReport } from '../runner/tick.js'
 
-const INFO = { dryRun: false, pollSeconds: 60, repos: ['o/a', 'o/b'] }
+const INFO = { dryRun: false, pollSeconds: 60, version: '0.1.1 (634f527)', repos: ['o/a', 'o/b'] }
 const CLOCK = { now: () => 5000, startedAt: 1000, memory: () => 52_428_800 }
 
 function make(logLimit = 3) {
@@ -56,6 +56,7 @@ describe('snapshot', () => {
       dryRun: false,
       pollSeconds: 60,
       memoryMb: 50,
+      version: '0.1.1 (634f527)',
     })
   })
 
